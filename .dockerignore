@@ -1,0 +1,32 @@
+# Version control
+.git/
+.gitignore
+
+# Python
+backend/.venv/
+backend/**/__pycache__/
+backend/**/*.pyc
+backend/.pytest_cache/
+backend/.ruff_cache/
+
+# Backend runtime data (mounted as a volume at runtime)
+backend/data/
+
+# Frontend build artefacts and dependencies (rebuilt inside the image)
+frontend/node_modules/
+frontend/dist/
+
+# Environment
+.env*
+
+# Specs and docs (not needed at runtime)
+specs/
+*.md
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
