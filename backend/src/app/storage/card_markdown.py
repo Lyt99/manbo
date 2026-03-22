@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any
 
 from app.models.card import Card
 from app.models.comment import Comment
@@ -16,19 +15,31 @@ _COMMENTS_HEADING = "## Comments"
 _LINKS_HEADING = "## Links"
 
 
-def _json_line(prefix: str, payload: dict[str, Any]) -> str:
-    return f"{prefix}{json.dumps(payload, ensure_ascii=False)}"
+def _render_link(l: Link) -> str:
+    """Render a link as: HTML comment (metadata) + readable direction line."""
+    attrs = (
+        f'id="{l.id}" '
+        f'card_a_id="{l.card_a_id}" '
+        f'card_b_id="{l.card_b_id}" '
+        f'creator_id="{l.creator_id}" '
+        f'created_at="{l.created_at}"'
+    )
+    direction_line = f"{l.direction} → {l.target_card_id}"
+    return f"<!-- link {attrs} -->\n{direction_line}"
 
 
 def _render_comment(c: Comment) -> str:
-    """Render a comment as an HTML comment (metadata) + plain text body line."""
+    """Render a comment as: HTML comment (metadata) + author header line + body."""
     attrs = (
         f'id="{c.id}" '
         f'card_id="{c.card_id}" '
         f'author_id="{c.author_id}" '
+        f'author_name="{c.author_name}" '
         f'created_at="{c.created_at}"'
     )
-    return f"<!-- comment {attrs} -->\n{c.body}"
+    date_display = c.created_at[:16].replace("T", " ")
+    header = f"**{c.author_name}** · {date_display}"
+    return f"<!-- comment {attrs} -->\n{header}\n{c.body}"
 
 
 def render_card_markdown(card: Card) -> str:
@@ -44,13 +55,11 @@ def render_card_markdown(card: Card) -> str:
 
     sorted_comments = sorted(card.comments, key=lambda x: x.created_at)
     comment_blocks = [_render_comment(c) for c in sorted_comments]
-    link_lines = [
-        _json_line("- ", l.model_dump())
-        for l in sorted(card.links, key=lambda x: x.created_at)
-    ]
+    sorted_links = sorted(card.links, key=lambda x: x.created_at)
+    link_blocks = [_render_link(l) for l in sorted_links]
 
     comments_block = "\n\n".join(comment_blocks) if comment_blocks else "- (none)"
-    links_block = "\n".join(link_lines) if link_lines else "- (none)"
+    links_block = "\n\n".join(link_blocks) if link_blocks else "- (none)"
 
     parts = [
         _META_START,
@@ -93,7 +102,7 @@ def parse_card_markdown(raw: str) -> Card:
     links_lines = rest[links_idx + 1:]
 
     comments = _parse_comments(comments_lines)
-    links = _parse_json_bullets(links_lines, Link)
+    links = _parse_links(links_lines)
 
     body = "\n".join(body_lines).rstrip("\n")
 
@@ -116,71 +125,79 @@ def _find_heading(lines: list[str], heading: str) -> int:
     return -1
 
 
-# Pattern: <!-- comment id="..." card_id="..." author_id="..." created_at="..." -->
+# Pattern: <!-- comment id="..." card_id="..." author_id="..." author_name="..." created_at="..." -->
 _COMMENT_META_RE = re.compile(
     r'<!--\s*comment\s+'
     r'id="(?P<id>[^"]+)"\s+'
     r'card_id="(?P<card_id>[^"]+)"\s+'
     r'author_id="(?P<author_id>[^"]+)"\s+'
+    r'(?:author_name="(?P<author_name>[^"]*)"\s+)?'
+    r'created_at="(?P<created_at>[^"]+)"\s*-->'
+)
+
+# Header line pattern: **Name** · YYYY-MM-DD HH:MM
+_COMMENT_HEADER_RE = re.compile(r'^\*\*[^*]+\*\* · \d{4}-\d{2}-\d{2} \d{2}:\d{2}\s*$')
+
+
+def _parse_comments(lines: list[str]) -> list[Comment]:
+    result = []
+    text = "\n".join(lines)
+    matches = list(_COMMENT_META_RE.finditer(text))
+    for m in matches:
+        start = m.end()
+        next_match = None
+        for nm in matches:
+            if nm.start() > m.start():
+                next_match = nm
+                break
+        end = next_match.start() if next_match else len(text)
+        raw_body = text[start:end].strip()
+        # Strip the display header line (**Name** · date)
+        body_lines = raw_body.splitlines()
+        if body_lines and _COMMENT_HEADER_RE.match(body_lines[0]):
+            body_lines = body_lines[1:]
+        body = "\n".join(body_lines).strip()
+        result.append(Comment(
+            id=m.group("id"),
+            card_id=m.group("card_id"),
+            author_id=m.group("author_id"),
+            author_name=m.group("author_name") or "",
+            body=body,
+            created_at=m.group("created_at"),
+        ))
+    return result
+
+
+_LINK_META_RE = re.compile(
+    r'<!--\s*link\s+'
+    r'id="(?P<id>[^"]+)"\s+'
+    r'card_a_id="(?P<card_a_id>[^"]+)"\s+'
+    r'card_b_id="(?P<card_b_id>[^"]+)"\s+'
+    r'creator_id="(?P<creator_id>[^"]+)"\s+'
     r'created_at="(?P<created_at>[^"]+)"\s*-->'
 )
 
 
-def _parse_comments(lines: list[str]) -> list[Comment]:
-    """Parse comments from readable format (HTML comment meta + body line).
-    Falls back to legacy JSON bullet format for backwards compatibility."""
-    result = []
+def _parse_links(lines: list[str]) -> list[Link]:
     text = "\n".join(lines)
-
-    # New format: HTML comment blocks
-    if "<!-- comment" in text:
-        matches = list(_COMMENT_META_RE.finditer(text))
-        for m in matches:
-            # Body is the text after this match until the next match (or end)
-            start = m.end()
-            next_match = None
-            for nm in matches:
-                if nm.start() > m.start():
-                    next_match = nm
-                    break
-            end = next_match.start() if next_match else len(text)
-            body = text[start:end].strip()
-            result.append(Comment(
-                id=m.group("id"),
-                card_id=m.group("card_id"),
-                author_id=m.group("author_id"),
-                body=body,
-                created_at=m.group("created_at"),
-            ))
-        return result
-
-    # Legacy format: JSON bullets
-    for line in lines:
-        stripped = line.strip()
-        if not stripped or stripped == "- (none)":
-            continue
-        if not stripped.startswith("- "):
-            continue
-        payload = stripped[2:].strip()
-        if not payload:
-            continue
-        try:
-            result.append(Comment(**json.loads(payload)))
-        except Exception:
-            continue
-    return result
-
-
-def _parse_json_bullets(lines: list[str], model_cls):
     result = []
-    for line in lines:
-        stripped = line.strip()
-        if not stripped or stripped == "- (none)":
-            continue
-        if not stripped.startswith("- "):
-            continue
-        payload = stripped[2:].strip()
-        if not payload:
-            continue
-        result.append(model_cls(**json.loads(payload)))
+    for m in _LINK_META_RE.finditer(text):
+        # Extract direction line immediately following the tag
+        rest = text[m.end():].lstrip("\n")
+        direction_line = rest.splitlines()[0] if rest.splitlines() else ""
+        direction: str | None = None
+        target_card_id: str | None = None
+        dm = re.match(r'^(inbound|outbound)\s*→\s*(\S+)', direction_line)
+        if dm:
+            direction = dm.group(1)
+            target_card_id = dm.group(2)
+        result.append(Link(
+            id=m.group("id"),
+            card_a_id=m.group("card_a_id"),
+            card_b_id=m.group("card_b_id"),
+            creator_id=m.group("creator_id"),
+            created_at=m.group("created_at"),
+            direction=direction,
+            target_card_id=target_card_id,
+        ))
     return result

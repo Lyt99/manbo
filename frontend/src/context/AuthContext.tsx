@@ -6,6 +6,7 @@ interface AuthContextValue {
   currentUser: User | null;
   setCurrentUser: (user: User | null) => void;
   setupRequired: boolean;
+  setSetupRequired: (v: boolean) => void;
   logout: () => Promise<void>;
   loading: boolean;
 }
@@ -49,7 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ currentUser, setCurrentUser, setupRequired, logout, loading }}>
+    <AuthContext.Provider value={{ currentUser, setCurrentUser, setupRequired, setSetupRequired, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );

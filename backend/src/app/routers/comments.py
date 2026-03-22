@@ -29,7 +29,14 @@ async def add_comment(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"code": "UNPROCESSABLE", "message": "Comment body cannot be empty"},
         )
-    comment = Comment(card_id=card_id, author_id=current_user.id, body=body.body)
+    author = find_user(current_user.id)
+    author_display_name = author.display_name if author else "Unknown"
+    comment = Comment(
+        card_id=card_id,
+        author_id=current_user.id,
+        author_name=author_display_name,
+        body=body.body,
+    )
     comments = read_comments(card_id)
     if len(comments) >= MAX_COMMENTS_PER_CARD:
         raise HTTPException(
@@ -41,11 +48,10 @@ async def add_comment(
         )
     comments.append(comment)
     write_comments(card_id, comments)
-    author = find_user(current_user.id)
     return {
         "data": {
             **comment.model_dump(),
-            "author_display_name": author.display_name if author else "Unknown",
+            "author_display_name": author_display_name,
         }
     }
 

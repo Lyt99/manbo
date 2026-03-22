@@ -1,5 +1,6 @@
 """FastAPI application factory with CORS and startup directory initialization."""
 
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -16,8 +17,8 @@ from app.config import (
 )
 from app.routers import auth, cards, comments, graph, links, system, users
 
-# Optional static dir — present when running from the Docker image
-_STATIC_DIR = Path(__file__).resolve().parent.parent.parent.parent / "static"
+# Static dir for pre-built frontend — configured via STATIC_DIR env var
+_STATIC_DIR = Path(os.environ.get("STATIC_DIR", "/app/static"))
 
 
 @asynccontextmanager
@@ -53,12 +54,14 @@ app.include_router(graph.router, prefix="/api")
 # Serve the pre-built frontend when the static/ directory is present (Docker image).
 # Named assets are served directly; everything else falls back to index.html for
 # React Router's client-side routing to work correctly.
-if _STATIC_DIR.is_dir():
-    @app.get("/{full_path:path}", include_in_schema=False)
-    async def serve_spa(full_path: str):
-        candidate = _STATIC_DIR / full_path
-        if candidate.is_file():
-            return FileResponse(candidate)
-        return FileResponse(_STATIC_DIR / "index.html")
+@app.get("/", include_in_schema=False)
+async def serve_root():
+    return FileResponse(_STATIC_DIR / "index.html")
 
-    app.mount("/", StaticFiles(directory=_STATIC_DIR, html=True), name="static")
+
+@app.get("/{full_path:path}", include_in_schema=False)
+async def serve_spa(full_path: str):
+    candidate = _STATIC_DIR / full_path
+    if candidate.is_file():
+        return FileResponse(candidate)
+    return FileResponse(_STATIC_DIR / "index.html")

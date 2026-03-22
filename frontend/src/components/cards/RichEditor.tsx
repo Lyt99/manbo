@@ -23,16 +23,18 @@ export default function RichEditor({ value, onChange, placeholder }: Props) {
     ],
     content: value,
     onUpdate({ editor }) {
-      onChange(editor.storage.markdown.getMarkdown());
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      onChange((editor.storage as any).markdown.getMarkdown());
     },
   });
 
   // Sync external value changes (e.g. when loading existing card)
   useEffect(() => {
     if (!editor) return;
-    const current = editor.storage.markdown.getMarkdown();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const current = (editor.storage as any).markdown.getMarkdown();
     if (current !== value) {
-      editor.commands.setContent(value, false);
+      editor.commands.setContent(value, { emitUpdate: false });
     }
   }, [value, editor]);
 
@@ -159,11 +161,16 @@ export default function RichEditor({ value, onChange, placeholder }: Props) {
         </button>
       </div>
 
-      {/* Editor area */}
-      <EditorContent
-        editor={editor}
-        className="prose prose-sm max-w-none p-4 min-h-[300px] focus-within:outline-none"
-      />
+      {/* Editor area — clicking anywhere in the padded area focuses the editor */}
+      <div
+        className="min-h-[300px] cursor-text"
+        onClick={() => editor.chain().focus().run()}
+      >
+        <EditorContent
+          editor={editor}
+          className="prose prose-sm max-w-none p-4 focus-within:outline-none"
+        />
+      </div>
     </div>
   );
 }

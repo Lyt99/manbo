@@ -3,11 +3,14 @@ FROM node:20-alpine AS frontend-build
 
 WORKDIR /app/frontend
 
-COPY frontend/package.json frontend/package-lock.json* ./
-RUN npm ci
+# Node 20 ships Corepack — use it to run pnpm (no global npm install of pnpm)
+RUN corepack enable && corepack prepare pnpm@9 --activate
+
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 
 COPY frontend/ ./
-RUN npm run build
+RUN pnpm run build
 # Output: /app/frontend/dist/
 
 
@@ -38,6 +41,7 @@ RUN useradd --system --no-create-home appuser \
 VOLUME /data
 
 ENV DATA_DIR=/data
+ENV STATIC_DIR=/app/static
 
 EXPOSE 8000
 

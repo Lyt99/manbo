@@ -53,14 +53,29 @@ Preserve status code behavior for current 4xx flows (403/404/409/422).
 
 ### Comment format in Markdown
 
-Each comment is stored as two lines within `## Comments`:
+Each comment is stored as three lines within `## Comments`:
 
 ```
-<!-- comment id="<uuid>" card_id="<uuid>" author_id="<uuid>" created_at="<ISO8601>" -->
+<!-- comment id="<uuid>" card_id="<uuid>" author_id="<uuid>" author_name="<display name>" created_at="<ISO8601>" -->
+**<display name>** · YYYY-MM-DD HH:MM
 comment body text
 ```
 
-Multiple comments are separated by blank lines. Empty state uses `- (none)`.
+- Metadata (including `author_name`) is in the HTML comment — not rendered by Markdown viewers.
+- The second line is a human-readable author header rendered visibly in Markdown.
+- Body text starts from the third line; the author header line is skipped during parsing.
+- Multiple comments separated by blank lines. Empty state uses `- (none)`.
+
+### Link format in Markdown
+
+Each link is stored as two lines within `## Links`:
+
+```
+<!-- link id="<uuid>" card_a_id="<uuid>" card_b_id="<uuid>" creator_id="<uuid>" created_at="<ISO8601>" -->
+outbound → <target_card_id>
+```
+
+Direction is either `outbound` or `inbound`. Multiple links separated by blank lines. Empty state uses `- (none)`.
 
 ---
 

@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getSystemStatus, setupAdmin } from "../../api/auth";
 import { ApiError } from "../../api/client";
+import { useAuth } from "../../context/AuthContext";
 
 export default function AdminSetupPage() {
   const navigate = useNavigate();
+  const { setSetupRequired } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
@@ -23,6 +25,7 @@ export default function AdminSetupPage() {
     setSubmitting(true);
     try {
       await setupAdmin({ username, password, password_confirm: passwordConfirm });
+      setSetupRequired(false);
       navigate("/login", { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {

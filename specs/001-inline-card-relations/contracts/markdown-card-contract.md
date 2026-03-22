@@ -15,20 +15,33 @@
 
 ### 评论存储格式
 
-每条评论使用两行表示：
+每条评论使用三行表示：
 
 ```
-<!-- comment id="<uuid>" card_id="<uuid>" author_id="<uuid>" created_at="<ISO8601>" -->
+<!-- comment id="<uuid>" card_id="<uuid>" author_id="<uuid>" author_name="<昵称>" created_at="<ISO8601>" -->
+**<昵称>** · YYYY-MM-DD HH:MM
 评论正文内容
 ```
 
-- 元数据通过 HTML 注释承载，Markdown 阅读器不渲染注释，正文内容直接可读。
+- 元数据通过 HTML 注释承载（包括 `author_name`）。
+- 第二行为可读的作者信息行（`**昵称** · 日期`），Markdown 中直接显示。
+- 第三行起为评论正文，解析时自动跳过作者信息行。
 - 多条评论之间用空行分隔。
 - 无评论时使用 `- (none)` 占位。
 
 ### Links 存储格式
 
-每条链接仍使用 JSON bullet：`- {...JSON...}`
+每条链接使用两行表示：
+
+```
+<!-- link id="<uuid>" card_a_id="<uuid>" card_b_id="<uuid>" creator_id="<uuid>" created_at="<ISO8601>" -->
+outbound → <target_card_id>
+```
+
+- 元数据通过 HTML 注释承载。
+- 第二行为可读的方向行：`outbound → <目标卡片id>` 或 `inbound → <目标卡片id>`。
+- 多条链接之间用空行分隔。
+- 无链接时使用 `- (none)` 占位。
 
 ## Domain Constraints
 

@@ -17,11 +17,8 @@ build/
 backend/.python-version
 
 # Data directory (runtime)
-backend/data/cards/
-backend/data/links/
-backend/data/comments/
-backend/data/users.json
-backend/data/sessions.json
+backend/data/
+data/
 
 # Node / Frontend
 node_modules/
